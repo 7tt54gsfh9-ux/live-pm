@@ -3,12 +3,14 @@ import { SEED_UNITS } from '../data/seedUnits';
 import {
   deleteUnit,
   resolveConfig,
+  patchUnit,
   seedAllUnits,
   subscribeUnits,
   upsertUnit,
 } from '../lib/firebase';
 import { nextPmFromLast, todayISO, unitStatus, daysRemaining } from '../lib/dates';
-import type { FirebaseWebConfig, StatusFilter, Unit } from '../types';
+import { getUnitIntervalDays, type FirebaseWebConfig, type PmIntervalDays, type StatusFilter, type Unit } from '../types';
+import type { UnitEditPatch } from '../components/EditUnitModal';
 
 function sortUnits(list: Unit[]): Unit[] {
   return [...list].sort((a, b) => daysRemaining(a.nextPm) - daysRemaining(b.nextPm));
@@ -82,7 +84,13 @@ export function useUnits(config: FirebaseWebConfig | null) {
   }, []);
 
   const addUnit = useCallback(
-    async (input: { unitNumber: string; engineModel: string; location: string; lastPm: string }) => {
+    async (input: {
+      unitNumber: string;
+      engineModel: string;
+      location: string;
+      lastPm: string;
+      pmIntervalDays?: PmIntervalDays;
+    }) => {
       if (!config) throw new Error('No Firebase config');
       const id = input.unitNumber.trim();
       const unit: Unit = {
@@ -91,7 +99,8 @@ export function useUnits(config: FirebaseWebConfig | null) {
         engineModel: input.engineModel.trim(),
         location: input.location.trim(),
         lastPm: input.lastPm,
-        nextPm: nextPmFromLast(input.lastPm),
+        nextPm: nextPmFromLast(input.lastPm, input.pmIntervalDays ?? 60),
+        pmIntervalDays: input.pmIntervalDays ?? 60,
       };
       optimisticReplace(unit);
       await upsertUnit(config, unit);
@@ -100,9 +109,10 @@ export function useUnits(config: FirebaseWebConfig | null) {
   );
 
   const logPm = useCallback(
-    async (unit: Unit, lastPm = todayISO()) => {
+    async (unit: Unit, lastPm = todayISO(), intervalDays?: PmIntervalDays) => {
       if (!config) throw new Error('No Firebase config');
-      const next: Unit = { ...unit, lastPm, nextPm: nextPmFromLast(lastPm) };
+      const interval = intervalDays ?? getUnitIntervalDays(unit);
+      const next: Unit = { ...unit, lastPm, nextPm: nextPmFromLast(lastPm, interval), pmIntervalDays: interval };
       optimisticReplace(next);
       await upsertUnit(config, next);
     },
@@ -111,19 +121,21 @@ export function useUnits(config: FirebaseWebConfig | null) {
 
   const resetPm = useCallback(
     async (unit: Unit) => {
-      // Reset 60-day clock from today
+      // Reset PM clock from today, keeping the unit's own schedule
       return logPm(unit, todayISO());
     },
     [logPm],
   );
 
 
-  const updateLocation = useCallback(
-    async (unit: Unit, location: string) => {
+  const updateUnit = useCallback(
+    async (unit: Unit, patch: UnitEditPatch) => {
       if (!config) throw new Error('No Firebase config');
-      const next: Unit = { ...unit, location: location.trim() };
+      if (Object.keys(patch).length === 0) return;
+      const next: Unit = { ...unit, ...patch };
       optimisticReplace(next);
-      await upsertUnit(config, next);
+      // Patch by internal id only; id and untouched fields stay as they are.
+      await patchUnit(config, unit.id, patch);
     },
     [config, optimisticReplace],
   );
@@ -161,7 +173,7 @@ export function useUnits(config: FirebaseWebConfig | null) {
     addUnit,
     logPm,
     resetPm,
-    updateLocation,
+    updateUnit,
     removeUnit,
     loadStarterFleet,
     seeding,

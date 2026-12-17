@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { NotifyControl } from './components/NotifyControl';
 import { AddUnitModal } from './components/AddUnitModal';
 import { LogPmModal } from './components/LogPmModal';
-import { EditLocationModal } from './components/EditLocationModal';
+import { EditUnitModal } from './components/EditUnitModal';
 import { SetupScreen } from './components/SetupScreen';
 import { UnitCard } from './components/UnitCard';
 import { clearStoredConfig, resolveConfig } from './lib/firebase';
@@ -36,7 +36,7 @@ export default function App() {
     setFilter,
     addUnit,
     logPm,
-    updateLocation,
+    updateUnit,
     removeUnit,
     loadStarterFleet,
     seeding,
@@ -173,7 +173,7 @@ export default function App() {
             key={u.id}
             unit={u}
             onLogPm={(unit) => setLogUnit(unit)}
-            onEditLocation={(unit) => setEditUnit(unit)}
+            onEdit={(unit) => setEditUnit(unit)}
             onRemove={(unit) => void removeUnit(unit.id)}
           />
         ))}
@@ -188,16 +188,17 @@ export default function App() {
         open={logUnit !== null}
         unit={logUnit}
         onClose={() => setLogUnit(null)}
-        onConfirm={async (unit, lastPm) => {
-          await logPm(unit, lastPm);
+        onConfirm={async (unit, lastPm, intervalDays) => {
+          await logPm(unit, lastPm, intervalDays);
         }}
       />
-      <EditLocationModal
+      <EditUnitModal
         open={editUnit !== null}
         unit={editUnit}
+        units={units}
         onClose={() => setEditUnit(null)}
-        onSave={async (unit, location) => {
-          await updateLocation(unit, location);
+        onSave={async (unit, patch) => {
+          await updateUnit(unit, patch);
         }}
       />
     </div>

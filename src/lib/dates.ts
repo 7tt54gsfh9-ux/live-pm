@@ -50,6 +50,6 @@ export function formatHeaderDate(d = new Date()): string {
   });
 }
 
-export function nextPmFromLast(lastPm: string): string {
-  return addDays(lastPm, PM_INTERVAL_DAYS);
+export function nextPmFromLast(lastPm: string, intervalDays: number = PM_INTERVAL_DAYS): string {
+  return addDays(lastPm, intervalDays);
 }

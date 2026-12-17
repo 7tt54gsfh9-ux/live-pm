@@ -1,16 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { addDays, formatShortDate, todayISO } from '../lib/dates';
-import { PM_INTERVAL_DAYS, type Unit } from '../types';
+import { getUnitIntervalDays, type PmIntervalDays, type Unit } from '../types';
+import { PmIntervalToggle } from './PmIntervalToggle';
 
 interface Props {
   unit: Unit | null;
   open: boolean;
   onClose: () => void;
-  onConfirm: (unit: Unit, lastPm: string) => Promise<void>;
+  onConfirm: (unit: Unit, lastPm: string, intervalDays: PmIntervalDays) => Promise<void>;
 }
 
 export function LogPmModal({ unit, open, onClose, onConfirm }: Props) {
   const [date, setDate] = useState(todayISO());
+  const [interval, setIntervalDays] = useState<PmIntervalDays>(60);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -18,15 +20,18 @@ export function LogPmModal({ unit, open, onClose, onConfirm }: Props) {
   useEffect(() => {
     if (open) {
       setDate(todayISO());
+      if (unit) setIntervalDays(getUnitIntervalDays(unit));
       setConfirming(false);
       setBusy(false);
       setError(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, unit?.id]);
 
   if (!open || !unit) return null;
 
-  const nextPm = addDays(date, PM_INTERVAL_DAYS);
+  const nextPm = addDays(date, interval);
+  const scheduleChanged = interval !== getUnitIntervalDays(unit);
 
   function goNext(e: FormEvent) {
     e.preventDefault();
@@ -43,7 +48,7 @@ export function LogPmModal({ unit, open, onClose, onConfirm }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await onConfirm(unit, date);
+      await onConfirm(unit, date, interval);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to log PM');
@@ -55,7 +60,7 @@ export function LogPmModal({ unit, open, onClose, onConfirm }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white border border-[#E4E4E7] p-5 shadow-2xl space-y-4 text-[#121212]">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-white border border-[#E4E4E7] p-5 shadow-2xl space-y-4 text-[#121212]">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-[#121212]">{confirming ? 'Confirm Log PM' : 'Log PM'}</h2>
           <button
@@ -90,9 +95,13 @@ export function LogPmModal({ unit, open, onClose, onConfirm }: Props) {
                 className="mt-1 w-full rounded-lg bg-white border border-[#E4E4E7] px-3 py-3 text-base text-[#121212]"
               />
             </label>
+            <div className="block text-sm">
+              <span className="text-[#71717A]">PM schedule</span>
+              <PmIntervalToggle value={interval} onChange={setIntervalDays} />
+            </div>
             <p className="text-xs text-[#71717A]">
-              Next PM will be set to <span className="text-[#3F3F46]">{formatShortDate(nextPm)}</span> (
-              {PM_INTERVAL_DAYS} days later).
+              Next PM will be set to <span className="text-[#3F3F46]">{formatShortDate(nextPm)}</span> ({interval}{' '}
+              days later).
             </p>
             {error && <p className="text-sm text-[#B91C1C]">{error}</p>}
             <div className="flex gap-2 pt-1">
@@ -118,7 +127,8 @@ export function LogPmModal({ unit, open, onClose, onConfirm }: Props) {
               <span className="font-semibold">{unit.unitNumber}</span> on{' '}
               <span className="font-semibold">{formatShortDate(date)}</span>?
               <p className="mt-2 text-amber-800/80">
-                Last PM → {formatShortDate(date)}. Next PM → {formatShortDate(nextPm)}. This updates for everyone.
+                Last PM → {formatShortDate(date)}. Next PM → {formatShortDate(nextPm)} ({interval}-day schedule
+                {scheduleChanged ? ', changed' : ''}). This updates for everyone.
               </p>
             </div>
             {error && <p className="text-sm text-[#B91C1C]">{error}</p>}

@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { todayISO } from '../lib/dates';
+import { addDays, formatShortDate, todayISO } from '../lib/dates';
+import { PM_INTERVAL_DAYS, type PmIntervalDays } from '../types';
+import { PmIntervalToggle } from './PmIntervalToggle';
 
 interface Props {
   open: boolean;
@@ -9,6 +11,7 @@ interface Props {
     engineModel: string;
     location: string;
     lastPm: string;
+    pmIntervalDays: PmIntervalDays;
   }) => Promise<void>;
 }
 
@@ -17,6 +20,7 @@ export function AddUnitModal({ open, onClose, onSave }: Props) {
   const [engineModel, setEngineModel] = useState('');
   const [location, setLocation] = useState('');
   const [lastPm, setLastPm] = useState(todayISO());
+  const [interval, setIntervalDays] = useState<PmIntervalDays>(PM_INTERVAL_DAYS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,11 +35,12 @@ export function AddUnitModal({ open, onClose, onSave }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await onSave({ unitNumber, engineModel, location, lastPm });
+      await onSave({ unitNumber, engineModel, location, lastPm, pmIntervalDays: interval });
       setUnitNumber('');
       setEngineModel('');
       setLocation('');
       setLastPm(todayISO());
+      setIntervalDays(PM_INTERVAL_DAYS);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save');
@@ -48,7 +53,7 @@ export function AddUnitModal({ open, onClose, onSave }: Props) {
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-4">
       <form
         onSubmit={submit}
-        className="w-full max-w-md rounded-2xl bg-white border border-[#E4E4E7] p-5 shadow-2xl space-y-3 text-[#121212]"
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-white border border-[#E4E4E7] p-5 shadow-2xl space-y-3 text-[#121212]"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-[#121212]">Add unit</h2>
@@ -93,7 +98,20 @@ export function AddUnitModal({ open, onClose, onSave }: Props) {
             onChange={(e) => setLastPm(e.target.value)}
           />
         </label>
-        <p className="text-xs text-[#71717A]">Next PM is set to Last PM + 60 days.</p>
+        <div className="block text-sm">
+          <span className="text-[#71717A]">PM schedule</span>
+          <PmIntervalToggle value={interval} onChange={setIntervalDays} disabled={busy} />
+        </div>
+        <p className="text-xs text-[#71717A]">
+          Next PM is set to Last PM + {interval} days
+          {lastPm ? (
+            <>
+              {' '}
+              (<span className="text-[#3F3F46] font-medium">{formatShortDate(addDays(lastPm, interval))}</span>)
+            </>
+          ) : null}
+          .
+        </p>
         {error && <p className="text-[#B91C1C] text-sm">{error}</p>}
         <button
           type="submit"

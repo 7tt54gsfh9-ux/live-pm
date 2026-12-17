@@ -1,14 +1,15 @@
 import { daysRemaining, formatShortDate, unitStatus } from '../lib/dates';
-import type { Unit } from '../types';
+import { getUnitIntervalDays, type Unit } from '../types';
 
 interface Props {
   unit: Unit;
   onLogPm: (unit: Unit) => void;
-  onEditLocation: (unit: Unit) => void;
+  onEdit: (unit: Unit) => void;
   onRemove: (unit: Unit) => void;
 }
 
-export function UnitCard({ unit, onLogPm, onEditLocation, onRemove }: Props) {
+export function UnitCard({ unit, onLogPm, onEdit, onRemove }: Props) {
+  const interval = getUnitIntervalDays(unit);
   const days = daysRemaining(unit.nextPm);
   const status = unitStatus(unit.nextPm);
   const overdue = status === 'overdue';
@@ -24,8 +25,8 @@ export function UnitCard({ unit, onLogPm, onEditLocation, onRemove }: Props) {
     ? `${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} overdue`
     : `${days} day${days === 1 ? '' : 's'} left`;
 
-  const elapsed = 60 - days;
-  const pct = Math.max(0, Math.min(100, (elapsed / 60) * 100));
+  const elapsed = interval - days;
+  const pct = Math.max(0, Math.min(100, (elapsed / interval) * 100));
 
   return (
     <article className="rounded-2xl bg-white border border-[#E4E4E7] p-4 shadow-md shadow-black/5">
@@ -34,13 +35,20 @@ export function UnitCard({ unit, onLogPm, onEditLocation, onRemove }: Props) {
           <h2 className="text-2xl font-bold tracking-tight text-[#121212]">{unit.unitNumber}</h2>
           <button
             type="button"
-            onClick={() => onEditLocation(unit)}
+            onClick={() => onEdit(unit)}
             className="mt-0.5 block text-left text-[#3F3F46] text-sm truncate max-w-full hover:text-black underline-offset-2 hover:underline"
-            title="Edit location"
+            title="Edit unit"
           >
             {unit.location || 'No location — tap to set'}
           </button>
-          <p className="text-[#71717A] text-xs mt-0.5">{unit.engineModel}</p>
+          <p className="text-[#71717A] text-xs mt-0.5 flex items-center gap-1.5 flex-wrap">
+            {unit.engineModel && <span>{unit.engineModel}</span>}
+            {interval === 90 && (
+              <span className="rounded-full border border-[#E4E4E7] bg-zinc-50 px-1.5 py-px text-[10px] font-semibold text-[#52525B]">
+                90d PM
+              </span>
+            )}
+          </p>
         </div>
         <span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold ${badge.className}`}>
           {badge.label}
@@ -73,7 +81,7 @@ export function UnitCard({ unit, onLogPm, onEditLocation, onRemove }: Props) {
       <div
         className="mt-3 h-1.5 rounded-full bg-zinc-100 overflow-hidden"
         role="progressbar"
-        aria-label="Days through 60-day interval"
+        aria-label={'Days through ' + interval + '-day interval'}
         aria-valuenow={Math.round(pct)}
         aria-valuemin={0}
         aria-valuemax={100}
@@ -96,11 +104,11 @@ export function UnitCard({ unit, onLogPm, onEditLocation, onRemove }: Props) {
         </button>
         <button
           type="button"
-          onClick={() => onEditLocation(unit)}
+          onClick={() => onEdit(unit)}
           className="rounded-xl bg-zinc-100 hover:bg-zinc-200 px-3 py-2.5 text-sm font-medium text-[#18181B]"
-          title="Edit location"
+          title="Edit unit info"
         >
-          Move
+          Edit
         </button>
         <button
           type="button"
